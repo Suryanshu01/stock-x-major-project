@@ -37,6 +37,7 @@
     --border: 214 32% 91%;
     --input: 214 32% 91%;
     --ring: 231 80% 55%;
+    --radius: 0.75rem;
   }
 
   * {
@@ -44,10 +45,56 @@
   }
 
   body {
-    background-color: #ffffff;
-    color: #0f172a;
+    background-color: #f3f5ef;
+    color: #15251d;
     font-feature-settings: "rlig" 1, "calt" 1;
     overflow-x: hidden;
+  }
+}
+
+@layer components {
+  .stock-container {
+    width: 100%;
+    max-width: 1376px;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 3.2vw, 2.75rem);
+  }
+
+  .stock-panel {
+    @apply rounded-2xl border border-stock-line bg-white shadow-sm;
+  }
+
+  .stock-hero {
+    isolation: isolate;
+    background-color: #10271f;
+  }
+
+  .stock-hero-image {
+    position: absolute;
+    inset: 0 0 0 44%;
+    z-index: -1;
+  }
+
+  .stock-hero-image::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #10271f, rgb(16 39 31 / 35%) 43%, transparent 75%);
+  }
+
+  .stock-chart-grid {
+    background: repeating-linear-gradient(to top, #dce5d9 0 1px, transparent 1px 25%);
+  }
+
+  @media (max-width: 767px) {
+    .stock-hero-image {
+      inset: 0;
+      opacity: 0.4;
+    }
+
+    .stock-hero-image::after {
+      background: linear-gradient(90deg, #10271f, rgb(16 39 31 / 35%));
+    }
   }
 }
 

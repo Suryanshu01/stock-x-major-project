@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorMessage } from '@/lib/errors'
-
-const BACKEND_URL = process.env.VERDICT_BACKEND_URL || process.env.STOCKX_BACKEND_URL || 'http://localhost:8000'
+import { BACKEND_URL, getRequestInference } from '@/lib/server-inference'
 
 function formatProviderError(rawError: string, providerType: string, modelName: string): string {
     const lower = rawError.toLowerCase()
@@ -26,12 +25,14 @@ function formatProviderError(rawError: string, providerType: string, modelName: 
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json()
-        if (!body.apiKey || !body.providerType || !body.modelName) {
+        const inference = getRequestInference(request, body)
+        if (!inference) {
             return NextResponse.json(
                 { success: false, error: 'Inference provider, API key, and model are required' },
                 { status: 400 }
             )
         }
+        const { apiKey, providerType, modelName } = inference
 
         const response = await fetch(`${BACKEND_URL}/workspace/scenario`, {
             method: 'POST',
@@ -41,9 +42,9 @@ export async function POST(request: NextRequest) {
                 proposal: body.proposal,
                 objective: body.objective,
                 horizon: body.horizon,
-                provider_type: body.providerType,
-                api_keys: { [body.providerType]: body.apiKey },
-                model_name: body.modelName,
+                provider_type: providerType,
+                api_keys: { [providerType]: apiKey },
+                model_name: modelName,
             }),
         })
 
@@ -60,9 +61,9 @@ export async function POST(request: NextRequest) {
                 {
                     success: false,
                     error: formatProviderError(
-                        String(payload?.detail || payload?.error || raw || 'Scenario request failed'),
-                        body.providerType,
-                        body.modelName,
+                        String(payload?.detail || payload?.error || raw || 'Scenario request failed').replaceAll(apiKey, '[REDACTED]'),
+                        providerType,
+                        modelName,
                     ),
                 },
                 { status: response.status }

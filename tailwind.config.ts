@@ -19,6 +19,16 @@ const config = {
     },
     extend: {
       colors: {
+        stock: {
+          canvas: "#f3f5ef",
+          ink: "#15251d",
+          muted: "#53665a",
+          green: "#255d45",
+          deep: "#10271f",
+          soft: "#e9f2e6",
+          line: "#dce5d9",
+          lime: "#d3f77b",
+        },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

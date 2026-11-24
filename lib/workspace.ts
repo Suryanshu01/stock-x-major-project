@@ -49,6 +49,26 @@ export interface WorkspaceSource {
   snippet: string
 }
 
+export interface FinancialYear {
+  year: number
+  date: string
+  currency?: string
+  revenue?: number
+  operatingIncome?: number
+  netIncome?: number
+  freeCashFlow?: number
+  totalDebt?: number
+  totalStockholdersEquity?: number
+  operatingProfitMargin?: number
+  netProfitMargin?: number
+  priceToEarningsRatio?: number
+  debtToEquityRatio?: number
+  currentRatio?: number
+  dividendYield?: number
+  revenuePerShare?: number
+  freeCashFlowPerShare?: number
+}
+
 export interface QAEvidence {
   title: string
   url?: string
@@ -89,12 +109,14 @@ export interface WorkspacePayload {
   sourceSummary: SourceSummary
   coverageStatus: CoverageStatus
   sources: WorkspaceSource[]
+  financialHistory?: FinancialYear[]
   suggestedQuestions?: string[]
   expiresAt: string
 }
 
 export interface WorkspaceSession extends WorkspacePayload {
   ticker: string
+  localInstanceId?: string
   qaHistory: QAInteraction[]
   suggestedQuestions: string[]
   latestScenario?: ScenarioOutput | null

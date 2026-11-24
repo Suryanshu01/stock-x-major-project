@@ -1,4 +1,4 @@
-export type InferenceProvider = 'openrouter' | 'openai' | 'gemini'
+export type InferenceProvider = 'openrouter' | 'openai' | 'gemini' | 'groq'
 
 export interface ModelOption {
   value: string
@@ -35,6 +35,13 @@ export const PROVIDER_OPTIONS: ProviderOption[] = [
     keyLabel: 'Gemini API Key',
     keyPlaceholder: 'AIza...',
     keyHelp: 'Use your Google AI Studio Gemini key for direct Gemini access.',
+  },
+  {
+    value: 'groq',
+    label: 'Groq',
+    keyLabel: 'Groq API Key',
+    keyPlaceholder: 'gsk_...',
+    keyHelp: 'Use your GroqCloud key to run inference on Groq.',
   },
 ]
 
@@ -108,6 +115,18 @@ export const MODEL_OPTIONS_BY_PROVIDER: Record<InferenceProvider, ModelOption[]>
       value: 'gemini-3-flash-preview',
       label: 'Gemini 3 Flash Preview',
       note: 'Preview Gemini Flash model for newer generation coverage.',
+    },
+  ],
+  groq: [
+    {
+      value: 'openai/gpt-oss-20b',
+      label: 'GPT-OSS 20B',
+      note: 'Fast text generation for analysis and DataPulse.',
+    },
+    {
+      value: 'openai/gpt-oss-120b',
+      label: 'GPT-OSS 120B',
+      note: 'Larger reasoning model on Groq.',
     },
   ],
 }

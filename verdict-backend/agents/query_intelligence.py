@@ -10,9 +10,8 @@ Uses OpenRouter with structured output to produce:
 """
 
 import json
-import os
 from langchain_core.messages import SystemMessage, HumanMessage
-from utils.openrouter import invoke_with_model_fallback
+from utils.openrouter import invoke_with_model_fallback, resolve_api_key
 
 SYSTEM_PROMPT = """You are a search query generator for public-company intelligence.
 
@@ -71,14 +70,7 @@ async def run_query_intelligence(
     Returns:
         Dict with company_name, symbol, and list of query objects.
     """
-    resolved_api_key = api_key or os.environ.get(
-        {
-            "openrouter": "OPENROUTER_API_KEY",
-            "openai": "OPENAI_API_KEY",
-            "gemini": "GEMINI_API_KEY",
-        }.get(provider_type, "OPENROUTER_API_KEY"),
-        "",
-    )
+    resolved_api_key = resolve_api_key(provider_type, api_key)
     messages = [
         SystemMessage(content=SYSTEM_PROMPT),
         HumanMessage(

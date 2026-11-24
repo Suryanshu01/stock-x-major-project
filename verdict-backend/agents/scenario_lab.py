@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import json
-import os
 from typing import Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from utils.openrouter import invoke_with_model_fallback
+from utils.openrouter import invoke_with_model_fallback, resolve_api_key
 from utils.parsers import clean_llm_json
 
 SYSTEM_PROMPT = """You are Verdict's scenario lab.
@@ -51,14 +50,7 @@ async def run_scenario_lab(
     strict_provider: bool = False,
     api_key: Optional[str] = None,
 ) -> dict:
-    resolved_api_key = api_key or os.environ.get(
-        {
-            "openrouter": "OPENROUTER_API_KEY",
-            "openai": "OPENAI_API_KEY",
-            "gemini": "GEMINI_API_KEY",
-        }.get(provider_type, "OPENROUTER_API_KEY"),
-        "",
-    )
+    resolved_api_key = resolve_api_key(provider_type, api_key)
     payload = {
         "proposal": proposal,
         "objective": objective,

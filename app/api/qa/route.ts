@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorMessage } from '@/lib/errors'
-
-const BACKEND_URL = process.env.VERDICT_BACKEND_URL || process.env.STOCKX_BACKEND_URL || 'http://localhost:8000'
+import { BACKEND_URL, getRequestInference } from '@/lib/server-inference'
 
 function formatProviderError(rawError: string, providerType: string, modelName: string): string {
     const lower = rawError.toLowerCase()
@@ -41,12 +40,14 @@ export async function POST(request: NextRequest) {
             }
             return NextResponse.json({ success: true, ...payload })
         }
-        if (!body.apiKey || !body.providerType || !body.modelName) {
+        const inference = getRequestInference(request, body)
+        if (!inference) {
             return NextResponse.json(
                 { success: false, error: 'Inference provider, API key, and model are required' },
                 { status: 400 }
             )
         }
+        const { apiKey, providerType, modelName } = inference
         if (!body.workspaceId) {
             return NextResponse.json(
                 { success: false, error: 'Workspace ID is required' },
@@ -61,9 +62,9 @@ export async function POST(request: NextRequest) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     workspace_id: body.workspaceId,
-                    provider_type: body.providerType,
-                    api_keys: { [body.providerType]: body.apiKey },
-                    model_name: body.modelName,
+                    provider_type: providerType,
+                    api_keys: { [providerType]: apiKey },
+                    model_name: modelName,
                 }),
             })
             const raw = await response.text()
@@ -78,9 +79,9 @@ export async function POST(request: NextRequest) {
                     {
                         success: false,
                         error: formatProviderError(
-                            String(payload?.detail || payload?.error || raw || 'Failed to suggest questions'),
-                            body.providerType,
-                            body.modelName,
+                            String(payload?.detail || payload?.error || raw || 'Failed to suggest questions').replaceAll(apiKey, '[REDACTED]'),
+                            providerType,
+                            modelName,
                         ),
                     },
                     { status: response.status }
@@ -110,9 +111,9 @@ export async function POST(request: NextRequest) {
                 workspace_id: body.workspaceId,
                 question: body.question.trim(),
                 chat_history: body.chatHistory || [],
-                provider_type: body.providerType,
-                api_keys: { [body.providerType]: body.apiKey },
-                model_name: body.modelName,
+                provider_type: providerType,
+                api_keys: { [providerType]: apiKey },
+                model_name: modelName,
             }),
         })
 
@@ -129,9 +130,9 @@ export async function POST(request: NextRequest) {
                 {
                     success: false,
                     error: formatProviderError(
-                        String(payload?.detail || payload?.error || raw || 'Q&A request failed'),
-                        body.providerType,
-                        body.modelName,
+                        String(payload?.detail || payload?.error || raw || 'Q&A request failed').replaceAll(apiKey, '[REDACTED]'),
+                        providerType,
+                        modelName,
                     ),
                 },
                 { status: response.status }

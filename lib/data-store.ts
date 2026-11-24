@@ -2,6 +2,7 @@ import type { WorkspaceSession } from '@/lib/workspace'
 import {
     getDefaultModelForProvider,
     isSupportedModelForProvider,
+    PROVIDER_OPTIONS,
     type InferenceProvider,
 } from '@/lib/inference-catalog'
 
@@ -67,10 +68,7 @@ export function saveProviderType(provider: InferenceProvider) {
 
 export function getProviderType(): InferenceProvider {
     const stored = getDualStorage(PROVIDER_TYPE_KEY) || getDualStorage(LEGACY_PROVIDER_TYPE_KEY)
-    if (stored === 'openai' || stored === 'gemini' || stored === 'openrouter') {
-        return stored
-    }
-    return 'openrouter'
+    return PROVIDER_OPTIONS.find((option) => option.value === stored)?.value ?? 'openrouter'
 }
 
 export function clearProviderType() {
@@ -107,6 +105,22 @@ export function isInferenceConfigured(): boolean {
     const key = getApiKey()
     const provider = getProviderType()
     return !!provider && !!key && key.trim().length > 3
+}
+
+export function getBrowserInference() {
+    return { apiKey: getApiKey(), providerType: getProviderType(), modelName: getModelName() }
+}
+
+export async function getLocalInferenceId(): Promise<string | null> {
+    if (!['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname)) return null
+    try {
+        const response = await fetch('/api/inference', { cache: 'no-store' })
+        if (!response.ok) return null
+        const { instanceId } = await response.json()
+        return typeof instanceId === 'string' ? instanceId : null
+    } catch {
+        return null
+    }
 }
 
 export function clearInferenceConfig() {

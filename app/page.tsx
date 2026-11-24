@@ -1,519 +1,211 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Image from 'next/image'
-import {
-  Search,
-  ArrowRight,
-  Sparkles,
-  CheckCircle2,
-  Key,
-} from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { ArrowRight, ArrowUpRight, Bookmark, ChartNoAxesColumn, FileText, Globe2, KeyRound, Search, Sparkles, UserRound } from 'lucide-react'
+
 import { ApiKeyModal } from '@/components/layout/ApiKeyModal'
-import { isInferenceConfigured } from '@/lib/data-store'
+import { StockNavigation } from '@/components/layout/StockNavigation'
+import { getLocalInferenceId, isInferenceConfigured } from '@/lib/data-store'
+import { readInvestorProfile, readWatchlist } from '@/lib/investor-store'
+
+type ResearchTarget = { ticker: string; view?: 'visuals' }
+
+const QUICK_TICKERS = ['AAPL', 'MSFT', 'NVDA', 'RELIANCE', 'TITAN']
+
+function workspaceHref({ ticker, view }: ResearchTarget) {
+    return `/workspace/${encodeURIComponent(ticker)}${view ? '?view=visuals' : ''}`
+}
+
+const toolCard = 'stock-panel group flex min-w-0 flex-col gap-4 p-5 text-left transition-colors hover:border-stock-green/50 sm:p-6'
 
 export default function Home() {
-  const [query, setQuery] = useState('')
-  const [showKeyModal, setShowKeyModal] = useState(false)
-  const [keyConfigured, setKeyConfigured] = useState(false)
-  const [pendingTicker, setPendingTicker] = useState<string | null>(null)
-  const searchInputRef = useRef<HTMLInputElement>(null)
-  const router = useRouter()
+    const [query, setQuery] = useState('')
+    const [showKeyModal, setShowKeyModal] = useState(false)
+    const [keyConfigured, setKeyConfigured] = useState(false)
+    const [localInference, setLocalInference] = useState(false)
+    const [pending, setPending] = useState<ResearchTarget | null>(null)
+    const [hasProfile, setHasProfile] = useState(false)
+    const [savedCount, setSavedCount] = useState(0)
+    const search = useRef<HTMLInputElement>(null)
+    const router = useRouter()
 
-  useEffect(() => {
-    setKeyConfigured(isInferenceConfigured())
-  }, [])
+    useEffect(() => {
+        let active = true
+        const restore = () => {
+            setKeyConfigured(isInferenceConfigured())
+            setHasProfile(Boolean(readInvestorProfile()))
+            setSavedCount(readWatchlist().length)
+        }
+        restore()
+        void getLocalInferenceId().then((instanceId) => {
+            if (active) setLocalInference(Boolean(instanceId))
+        })
+        window.addEventListener('storage', restore)
+        return () => {
+            active = false
+            window.removeEventListener('storage', restore)
+        }
+    }, [])
 
-  const refreshKeyStatus = () => {
-    const isReady = isInferenceConfigured()
-    setKeyConfigured(isReady)
-    if (isReady && pendingTicker) {
-      const tickerToOpen = pendingTicker
-      setPendingTicker(null)
-      router.push(`/workspace/${encodeURIComponent(tickerToOpen)}`)
+    useEffect(() => {
+        function focusSearch(event: KeyboardEvent) {
+            if (event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey || showKeyModal) return
+            const target = event.target
+            if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) return
+            event.preventDefault()
+            search.current?.focus()
+        }
+        window.addEventListener('keydown', focusSearch)
+        return () => window.removeEventListener('keydown', focusSearch)
+    }, [showKeyModal])
+
+    async function openResearch(ticker: string, view?: 'visuals') {
+        const cleanTicker = ticker.trim().toUpperCase()
+        if (!cleanTicker) return
+
+        const localReady = localInference || Boolean(await getLocalInferenceId())
+        if (localReady) setLocalInference(true)
+        const target = { ticker: cleanTicker, view }
+        if (!localReady && !isInferenceConfigured()) {
+            setPending(target)
+            setShowKeyModal(true)
+            return
+        }
+        router.push(workspaceHref(target))
     }
-  }
 
-  const navigateToTicker = (ticker: string) => {
-    const clean = ticker.trim().toUpperCase()
-    if (!clean) return
-
-    if (!isInferenceConfigured()) {
-      setPendingTicker(clean)
-      setShowKeyModal(true)
-      return
+    function submit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault()
+        void openResearch(query.trim() || 'NVDA')
     }
 
-    router.push(`/workspace/${encodeURIComponent(clean)}`)
-  }
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault()
-    const target = query.trim() || 'NVDA'
-    navigateToTicker(target)
-  }
-
-  const focusSearch = () => {
-    const el = document.getElementById('search-section')
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' })
-      setTimeout(() => {
-        searchInputRef.current?.focus()
-      }, 300)
+    function refreshKeyStatus() {
+        const ready = isInferenceConfigured()
+        setKeyConfigured(ready)
+        if (ready && pending) {
+            router.push(workspaceHref(pending))
+            setPending(null)
+        }
     }
-  }
 
-  return (
-    <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans selection:bg-[#3154e8]/15 selection:text-[#3154e8]">
+    return (
+        <div className="min-h-screen bg-stock-canvas text-stock-ink">
+            <StockNavigation active="research">
+                {localInference ? (
+                    <span className="inline-flex items-center gap-2 rounded-full border border-stock-line bg-white px-3 py-2 text-xs font-semibold text-stock-green">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                        Local Groq
+                    </span>
+                ) : (
+                    <button type="button" onClick={() => { setPending(null); setShowKeyModal(true) }}
+                        className="inline-flex items-center gap-2 rounded-lg border border-stock-line bg-white px-3 py-2 text-xs font-bold text-stock-ink transition-colors hover:bg-stock-soft">
+                        <KeyRound size={14} aria-hidden="true" /> {keyConfigured ? 'Inference settings' : 'Set API key'}
+                    </button>
+                )}
+            </StockNavigation>
 
-      {/* ═══ NAVBAR (Paymenty style) ═══ */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-100">
-        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-          {/* Logo */}
-          <a href="#" className="flex items-center gap-2 text-2xl font-black tracking-tight text-slate-900 no-underline">
-            <span>STOCK</span>
-            <span className="text-[#3154e8]">X</span>
-          </a>
+            <main className="stock-container pb-10 pt-5 sm:pb-16 sm:pt-8">
+                <section className="stock-hero relative overflow-hidden rounded-[1.55rem] px-5 pb-9 pt-9 text-white sm:px-10 sm:pb-12 sm:pt-12 lg:rounded-[2rem] lg:px-14 lg:pb-14 lg:pt-14">
+                    <div className="stock-hero-image">
+                        <Image src="/images/research-district.png" alt="" fill priority
+                            sizes="(max-width: 767px) 100vw, (max-width: 1375px) 56vw, 740px"
+                            className="object-cover object-[65%_43%]" />
+                    </div>
+                    <div className="relative max-w-[610px] md:w-[66%] lg:w-[60%]">
+                        <p className="mb-5 flex items-center gap-2 text-sm font-medium text-[#d7e6d5]">
+                            <Globe2 size={16} aria-hidden="true" /> US and Indian equities
+                        </p>
+                        <h1 className="text-[clamp(2.6rem,5.5vw,4.8rem)] font-semibold leading-[0.99] tracking-[-0.065em]">
+                            Research a stock.<br />
+                            <span className="text-stock-lime">See where it fits.</span>
+                        </h1>
+                        <p className="mt-5 max-w-[29rem] text-sm leading-7 text-[#e1ebde] sm:text-base">
+                            Build a sourced decision memo, explore reported financials, and see how a company aligns with your investing goals.
+                        </p>
+                        <form onSubmit={submit} id="search-section" aria-label="Ticker search" className="mt-7 max-w-xl scroll-mt-36">
+                            <label className="sr-only" htmlFor="ticker-search">Stock ticker</label>
+                            <div className="flex min-h-14 items-center gap-2 rounded-xl border border-white/20 bg-white py-1.5 pl-3.5 pr-1.5 text-stock-ink shadow-sm transition-shadow focus-within:ring-2 focus-within:ring-stock-lime sm:gap-3">
+                                <Search size={19} className="shrink-0 text-stock-muted" aria-hidden="true" />
+                                <input ref={search} id="ticker-search" name="ticker" autoComplete="off" spellCheck={false}
+                                    placeholder="Enter a ticker, e.g. NVDA" value={query}
+                                    onChange={(event) => setQuery(event.target.value.toUpperCase())}
+                                    className="min-w-0 flex-1 bg-transparent text-sm font-medium placeholder:text-stock-muted focus:outline-none sm:text-base" />
+                                <kbd className="hidden shrink-0 rounded border border-stock-line bg-stock-canvas px-1.5 text-xs text-stock-muted sm:inline">/</kbd>
+                                <button type="submit" className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-stock-lime px-3.5 py-3 text-sm font-bold text-stock-ink transition-colors hover:bg-[#bbeb62] sm:px-5">
+                                    Analyze <ArrowRight size={16} aria-hidden="true" />
+                                </button>
+                            </div>
+                        </form>
+                        <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Example tickers">
+                            <span className="mr-1 text-xs font-medium text-[#d1e1d0]">Try a ticker</span>
+                            {QUICK_TICKERS.map((ticker) => (
+                                <button key={ticker} type="button" onClick={() => void openResearch(ticker)}
+                                    className="rounded-md border border-white/25 bg-white/10 px-2.5 py-1.5 font-mono text-[11px] font-semibold tracking-wide text-white transition-colors hover:border-stock-lime hover:text-stock-lime">
+                                    {ticker}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </section>
 
-          {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-9 text-sm font-medium text-slate-600">
-            <a href="#" className="relative cursor-pointer text-slate-900 font-semibold no-underline">
-              <span>Home</span>
-              <div className="w-3.5 h-0.5 bg-slate-900 rounded-full mx-auto mt-1" />
-            </a>
-            <a href="#features" className="hover:text-slate-900 transition-colors no-underline">
-              Features
-            </a>
-            <a href="#datapulse" className="hover:text-slate-900 transition-colors no-underline">
-              DataPulse Agent
-            </a>
-            <a href="#coverage" className="hover:text-slate-900 transition-colors no-underline">
-              Coverage
-            </a>
-            <a href="#methodology" className="hover:text-slate-900 transition-colors no-underline">
-              Methodology
-            </a>
-          </nav>
+                <section className="mt-9 sm:mt-11" aria-labelledby="research-tools">
+                    <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+                        <h2 id="research-tools" className="text-2xl font-bold tracking-[-0.045em] sm:text-3xl">Research tools</h2>
+                        <p className="text-xs font-medium text-stock-muted sm:text-sm">Reported financials from FMP · Sources from Tavily</p>
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-3">
+                        <Link href="/profile" className={toolCard}>
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="rounded-xl bg-stock-soft p-2.5 text-stock-green"><UserRound size={21} aria-hidden="true" /></span>
+                                <ArrowUpRight size={18} className="text-stock-muted transition-colors group-hover:text-stock-green" aria-hidden="true" />
+                            </div>
+                            <div>
+                                <h3 className="text-lg font-bold tracking-tight">{hasProfile ? 'Your investor profile' : 'Investor profile'}</h3>
+                                <p className="mt-1 text-sm leading-6 text-stock-muted">Set your goals and risk preferences to see the evidence behind each research match.</p>
+                            </div>
+                        </Link>
+                        <button type="button" className={toolCard} onClick={() => void openResearch('AAPL', 'visuals')}>
+                            <div className="flex w-full items-center justify-between gap-3">
+                                <span className="rounded-xl bg-stock-soft p-2.5 text-stock-green"><ChartNoAxesColumn size={21} aria-hidden="true" /></span>
+                                <ArrowUpRight size={18} className="text-stock-muted transition-colors group-hover:text-stock-green" aria-hidden="true" />
+                            </div>
+                            <div>
+                                <h3 className="text-lg font-bold tracking-tight">Financial visuals</h3>
+                                <p className="mt-1 text-sm leading-6 text-stock-muted">Open AAPL’s annual ratios and test changes to revenue and operating margin.</p>
+                            </div>
+                        </button>
+                        <Link href="/watchlist" className={toolCard}>
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="rounded-xl bg-stock-soft p-2.5 text-stock-green"><Bookmark size={21} aria-hidden="true" /></span>
+                                <ArrowUpRight size={18} className="text-stock-muted transition-colors group-hover:text-stock-green" aria-hidden="true" />
+                            </div>
+                            <div>
+                                <h3 className="text-lg font-bold tracking-tight">Watchlist</h3>
+                                <p className="mt-1 text-sm leading-6 text-stock-muted">
+                                    {savedCount ? `${savedCount} ${savedCount === 1 ? 'company' : 'companies'} saved. Compare ratios and profile matches side by side.` : 'Save the companies you research and compare their reported ratios side by side.'}
+                                </p>
+                            </div>
+                        </Link>
+                    </div>
+                </section>
 
-          {/* Actions */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={focusSearch}
-              className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200/80 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-              title="Search stocks"
-            >
-              <Search className="w-4 h-4" />
-            </button>
+                <section className="mt-5 grid gap-4 rounded-2xl border border-stock-line bg-stock-soft px-5 py-4 text-sm leading-6 text-stock-ink sm:grid-cols-2 sm:px-6" aria-label="Workspace features">
+                    <div className="flex items-start gap-3">
+                        <FileText className="mt-0.5 shrink-0 text-stock-green" size={19} aria-hidden="true" />
+                        <p><strong>Decision memo</strong> with sources and an editable Word export.</p>
+                    </div>
+                    <div className="flex items-start gap-3">
+                        <Sparkles className="mt-0.5 shrink-0 text-stock-green" size={19} aria-hidden="true" />
+                        <p><strong>DataPulse Q&amp;A</strong> for follow-up questions about the company.</p>
+                    </div>
+                </section>
+            </main>
 
-            <button
-              onClick={() => {
-                setPendingTicker(null)
-                setShowKeyModal(true)
-              }}
-              className="bg-[#3154e8] hover:bg-[#2545d8] text-white px-6 py-2.5 rounded-full font-medium text-sm transition-all shadow-sm hover:shadow cursor-pointer flex items-center gap-2"
-            >
-              {keyConfigured ? (
-                <>
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span>Configured</span>
-                </>
-              ) : (
-                <>
-                  <Key className="w-3.5 h-3.5" />
-                  <span>Set API Key</span>
-                </>
-              )}
-            </button>
-          </div>
+            <ApiKeyModal isOpen={showKeyModal && !localInference} initialTicker={pending?.ticker}
+                onClose={() => { setShowKeyModal(false); setPending(null) }} onSave={refreshKeyStatus} />
         </div>
-      </header>
-
-      {/* ═══ HERO SECTION ═══ */}
-      <section className="relative pt-16 pb-14 px-6 text-center max-w-5xl mx-auto">
-        {/* Subtle decorative background gradient */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] max-w-full h-[350px] bg-gradient-to-b from-[#3154e8]/5 via-teal-500/5 to-transparent blur-3xl pointer-events-none -z-10" />
-
-        {/* Top Tag Pill */}
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-100 border border-slate-200/70 text-xs text-slate-700 font-medium mb-8 shadow-sm">
-          <span className="text-sm">🌐</span>
-          <span>Institutional Research, Global Scale</span>
-        </div>
-
-        {/* Big Bold Headline */}
-        <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight text-slate-900 leading-[1.08] mb-6">
-          The Backbone Of Modern<br />
-          Stock Research
-        </h1>
-
-        {/* Subtitle */}
-        <p className="text-base sm:text-lg text-slate-500 max-w-2xl mx-auto mb-9 leading-relaxed font-normal">
-          Powering retail and institutional investors with grounded decision memos, valuation multiples, and the interactive DataPulse Agent for high-conviction market decisions.
-        </p>
-
-        {/* Two Pill CTA Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-3.5 mb-12">
-          <button
-            onClick={() => navigateToTicker(query.trim() || 'NVDA')}
-            className="bg-[#3154e8] hover:bg-[#2545d8] text-white px-8 py-3.5 rounded-full font-semibold text-sm shadow-md hover:shadow-lg transition-all cursor-pointer inline-flex items-center gap-2"
-          >
-            <span>Start Now</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-          <a
-            href="#features"
-            className="bg-slate-100 hover:bg-slate-200/80 text-slate-800 px-8 py-3.5 rounded-full font-semibold text-sm transition-all cursor-pointer no-underline"
-          >
-            Learn More
-          </a>
-        </div>
-
-        {/* Search Bar Container */}
-        <div id="search-section" className="max-w-2xl mx-auto scroll-mt-28">
-          <form onSubmit={handleSearch}>
-            <div className="bg-white border border-slate-200 rounded-full p-2 pl-5 shadow-[0_6px_25px_rgba(0,0,0,0.06)] hover:border-slate-300 focus-within:border-[#3154e8] focus-within:ring-4 focus-within:ring-[#3154e8]/10 transition-all flex items-center gap-3">
-              <Search className="w-5 h-5 text-slate-400 shrink-0" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                className="min-w-0 flex-1 bg-transparent border-0 outline-none text-slate-900 placeholder:text-slate-400 text-sm tracking-wide py-1.5"
-                placeholder="Search any US or Indian ticker (e.g. NVDA, HDFC, RELIANCE, AAPL)..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value.toUpperCase())}
-              />
-              <button
-                type="submit"
-                className="bg-[#3154e8] hover:bg-[#2545d8] text-white px-7 py-3 rounded-full font-semibold text-sm tracking-wide transition-all shadow-sm hover:shadow cursor-pointer shrink-0"
-              >
-                Analyze
-              </button>
-            </div>
-          </form>
-
-          {/* Trending Pills */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
-            <span className="text-slate-400 text-xs font-medium mr-1">Trending:</span>
-            {['HDFC', 'RELIANCE', 'NVDA', 'TITAN', 'AAPL', 'TSLA'].map((sym) => (
-              <button
-                key={sym}
-                type="button"
-                onClick={() => navigateToTicker(sym)}
-                className="px-3.5 py-1.5 bg-slate-100 hover:bg-[#3154e8]/10 hover:text-[#3154e8] text-slate-700 rounded-full text-xs font-medium transition-all cursor-pointer border border-transparent hover:border-[#3154e8]/20"
-              >
-                ${sym}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══ FEATURE CARDS (Paymenty visual layout with 3D stock images) ═══ */}
-      <section id="features" className="py-12 px-6 max-w-6xl mx-auto w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-          {/* Left Tall Card (All-in-One Equity Decision Memo) */}
-          <div className="lg:col-span-5 bg-[#f4f5f8] rounded-3xl p-8 sm:p-10 flex flex-col justify-between border border-slate-200/60 shadow-sm overflow-hidden">
-            <div>
-              {/* Real 3D Stock Market Asset Image */}
-              <div className="relative w-full h-56 rounded-2xl overflow-hidden mb-7 border border-slate-200/80 shadow-sm bg-white">
-                <Image
-                  src="/images/stock_analytics.jpg"
-                  alt="Stock Market Analytics Visual"
-                  fill
-                  className="object-cover object-center transform hover:scale-105 transition-transform duration-500"
-                  sizes="(max-width: 768px) 100vw, 40vw"
-                />
-                <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full text-[11px] font-bold text-[#3154e8] shadow-sm">
-                  Live Multiples
-                </div>
-              </div>
-
-              <h3 className="text-2xl font-bold text-slate-900 tracking-tight mb-3">
-                All-in-One Decision Memo
-              </h3>
-              <p className="text-sm text-slate-500 leading-relaxed mb-6 font-normal">
-                Fuses capital markets rigor with strategic diagnostics into one structured decision memo. Evaluates earnings quality, competitive position, and balance sheet constraints.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigateToTicker('NVDA')}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-slate-300 hover:border-slate-400 bg-white text-slate-800 hover:text-[#3154e8] text-xs font-semibold shadow-sm transition-all cursor-pointer self-start"
-            >
-              <span>Run Sample Memo ($NVDA)</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Right Column */}
-          <div className="lg:col-span-7 flex flex-col gap-6">
-
-            {/* Smart DataPulse Agent (Wide top card with 3D Copilot visual) */}
-            <div id="datapulse" className="bg-[#f4f5f8] rounded-3xl p-8 sm:p-10 border border-slate-200/60 shadow-sm flex flex-col md:flex-row items-center justify-between gap-8 overflow-hidden">
-              <div className="flex-1">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#3154e8]/10 text-[#3154e8] text-xs font-semibold mb-4">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Interactive Stock Copilot</span>
-                </div>
-                <h3 className="text-2xl font-bold text-slate-900 tracking-tight mb-3">
-                  Smart DataPulse Agent
-                </h3>
-                <p className="text-sm text-slate-500 leading-relaxed mb-6 font-normal">
-                  Organize your equity diligence and surface crucial investment questions in an interactive environment that’s always ready for your next question.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigateToTicker('AAPL')}
-                  className="px-6 py-2.5 rounded-full border border-slate-300 hover:border-slate-400 bg-white text-slate-800 hover:text-[#3154e8] text-xs font-semibold shadow-sm transition-all cursor-pointer inline-flex items-center gap-2"
-                >
-                  <span>Explore Inquiries ($AAPL)</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              {/* DataPulse Visual Card with 3D Image */}
-              <div className="w-full md:w-64 h-56 relative rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm shrink-0 bg-white">
-                <Image
-                  src="/images/stock_copilot.jpg"
-                  alt="Stock Intelligence Terminal"
-                  fill
-                  className="object-cover object-center transform hover:scale-105 transition-transform duration-500"
-                  sizes="(max-width: 768px) 100vw, 30vw"
-                />
-                <div className="absolute bottom-2 left-2 right-2 bg-white/95 backdrop-blur-md p-2 rounded-xl text-[10px] text-slate-700 shadow-sm border border-slate-100 font-medium">
-                  &quot;P/E Benchmark vs Sector&quot;
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Row Stats (Global Banking Partners style) */}
-            <div id="coverage" className="bg-[#f4f5f8] rounded-3xl p-8 border border-slate-200/60 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-8">
-              <div>
-                <div className="text-3xl font-extrabold text-slate-900 tracking-tight mb-1">
-                  +7 Models
-                </div>
-                <div className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">
-                  Valuation Frameworks
-                </div>
-                <p className="text-xs text-slate-500 leading-relaxed font-normal">
-                  Multiples analysis, DCF sanity checks, capital allocation, and stress testing across global markets.
-                </p>
-              </div>
-
-              <div>
-                <div className="text-3xl font-extrabold text-slate-900 tracking-tight mb-1">
-                  100% Grounded
-                </div>
-                <div className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">
-                  SEC & BSE Filings
-                </div>
-                <p className="text-xs text-slate-500 leading-relaxed font-normal">
-                  Real-time verifiable data directly cross-referenced from SEC EDGAR (US) and BSE/NSE (India) quarterly reports.
-                </p>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* ═══ METHODOLOGY & ANALYTICAL MATRIX ═══ */}
-      <section id="methodology" className="py-20 px-6 bg-slate-50 border-t border-slate-200/70">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-4">
-              Comprehensive Analytical Depth
-            </h2>
-            <p className="text-sm sm:text-base text-slate-500 leading-relaxed">
-              STOCK X provides two complementary research engines: structured fundamental memos and dynamic interactive interrogation.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Memo Column */}
-            <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm">
-              <div className="flex items-center gap-3 pb-5 mb-5 border-b border-slate-100">
-                <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-800 flex items-center justify-center font-bold">
-                  01
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">Unified Decision Memo</h3>
-                  <p className="text-xs text-slate-500">7 Core Diagnostic Sections</p>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {[
-                  'Company Profile & Capitalization Snapshot',
-                  'Core Investment Thesis & Conviction Rating',
-                  'Market Share & Competitive Moat Position',
-                  'Financial Quality & Balance Sheet Constraints',
-                  'Stress Testing & Downside Failure Modes',
-                  'Recommended Actionable Next Steps',
-                  'Full Disclosures & Verifiable Evidence Appendix',
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-3 text-xs sm:text-sm text-slate-700 py-1.5 border-b border-slate-50 last:border-0">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>{item}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* DataPulse Column */}
-            <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm">
-              <div className="flex items-center gap-3 pb-5 mb-5 border-b border-slate-100">
-                <div className="w-10 h-10 rounded-xl bg-[#3154e8]/10 text-[#3154e8] flex items-center justify-center font-bold">
-                  02
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">DataPulse Agent Inquiries</h3>
-                  <p className="text-xs text-slate-500">Interactive Drilldowns with Citations</p>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {[
-                  'Dynamic Stock Question Suggestions',
-                  'Earnings Guidance & Consensus Surprise Analysis',
-                  'P/E, EV/EBITDA & Peer Benchmark Multiples',
-                  'Free Cash Flow & Dividend Sustainability Checks',
-                  'Balance Sheet Leverage & Refinancing Risks',
-                  'Verifiable SEC/BSE Filing Citations',
-                  'Multi-Turn Interactive Drilldown for Any Metric',
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-3 text-xs sm:text-sm text-slate-700 py-1.5 border-b border-slate-50 last:border-0">
-                    <CheckCircle2 className="w-4 h-4 text-[#3154e8] shrink-0" />
-                    <span>{item}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══ HOW IT WORKS (Workflow) ═══ */}
-      <section className="py-20 px-6 max-w-6xl mx-auto w-full">
-        <div className="text-center max-w-2xl mx-auto mb-14">
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-4">
-            How STOCK X Works
-          </h2>
-          <p className="text-sm sm:text-base text-slate-500 leading-relaxed">
-            From raw regulatory filings to executive investment memos in four streamlined steps.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {[
-            {
-              step: '01',
-              title: 'Enter Ticker',
-              desc: 'Input any listed stock symbol from US (NYSE/NASDAQ) or India (NSE/BSE).',
-            },
-            {
-              step: '02',
-              title: 'Synthesize Memo',
-              desc: 'STOCK X ingests real-time filings, multiples, and financials into a structured memo.',
-            },
-            {
-              step: '03',
-              title: 'DataPulse Agent',
-              desc: 'Interrogate valuation multiples, earnings drivers, and risks with citation-backed answers.',
-            },
-            {
-              step: '04',
-              title: 'Export DOCX',
-              desc: 'Download a clean, formatted executive report containing the decision memo and Q&A thread.',
-            },
-          ].map((item, idx) => (
-            <div key={idx} className="bg-[#f4f5f8] rounded-3xl p-7 border border-slate-200/60 shadow-sm flex flex-col justify-between">
-              <div>
-                <span className="text-xs font-bold text-[#3154e8] bg-[#3154e8]/10 px-2.5 py-1 rounded-full mb-4 inline-block">
-                  {item.step}
-                </span>
-                <h3 className="text-base font-bold text-slate-900 mb-2">
-                  {item.title}
-                </h3>
-                <p className="text-xs text-slate-500 leading-relaxed font-normal">
-                  {item.desc}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ═══ FOOTER ═══ */}
-      <footer className="mt-auto border-t border-slate-200/80 bg-white py-14 px-6 text-slate-500 text-xs">
-        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-slate-100">
-          <div className="md:col-span-5">
-            <div className="flex items-center gap-2 text-xl font-black text-slate-900 mb-4">
-              <span>STOCK</span>
-              <span className="text-[#3154e8]">X</span>
-            </div>
-            <p className="text-xs text-slate-500 leading-relaxed max-w-sm mb-4">
-              Modern equity investment research and interactive DataPulse intelligence for retail investors, analysts, and institutional funds.
-            </p>
-            <div className="text-[11px] text-slate-400">
-              Coverage across US (SEC EDGAR) & India (BSE / NSE)
-            </div>
-          </div>
-
-          <div className="md:col-span-7 grid grid-cols-3 gap-6">
-            <div>
-              <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] mb-3">
-                Platform
-              </h4>
-              <ul className="space-y-2 text-xs">
-                <li><a href="#features" className="hover:text-slate-900">Decision Memo</a></li>
-                <li><a href="#datapulse" className="hover:text-slate-900">DataPulse Agent</a></li>
-                <li><button onClick={focusSearch} className="hover:text-slate-900 text-left cursor-pointer">Stock Search</button></li>
-                <li><span className="text-slate-400">DOCX Export</span></li>
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] mb-3">
-                Markets
-              </h4>
-              <ul className="space-y-2 text-xs">
-                <li><span className="text-slate-600">NSE / BSE (India)</span></li>
-                <li><span className="text-slate-600">NYSE / NASDAQ (US)</span></li>
-                <li><span className="text-slate-600">SEC EDGAR 10-K / 10-Q</span></li>
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] mb-3">
-                Audience
-              </h4>
-              <ul className="space-y-2 text-xs">
-                <li><span className="text-slate-600">Retail Investors</span></li>
-                <li><span className="text-slate-600">Portfolio Managers</span></li>
-                <li><span className="text-slate-600">Equity Analysts</span></li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        <div className="max-w-6xl mx-auto pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-400">
-          <p>© 2026 STOCK X Intelligence. All rights reserved.</p>
-          <p>For research and investment analysis purposes only. Not personalized financial advice.</p>
-        </div>
-      </footer>
-
-      {/* ═══ API KEY MODAL ═══ */}
-      <ApiKeyModal
-        isOpen={showKeyModal}
-        onClose={() => {
-          setShowKeyModal(false)
-          setPendingTicker(null)
-        }}
-        onSave={refreshKeyStatus}
-        initialTicker={pendingTicker || undefined}
-      />
-    </div>
-  )
+    )
 }

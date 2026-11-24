@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import json
-import os
 from typing import Any, Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from utils.openrouter import invoke_with_model_fallback
+from utils.openrouter import invoke_with_model_fallback, resolve_api_key
 from utils.parsers import clean_llm_json
 
 QA_SYSTEM_PROMPT = """You are STOCK X's DataPulse Agent — an advanced stock market investment and equity intelligence agent.
@@ -86,14 +85,7 @@ async def generate_suggested_questions(
     strict_provider: bool = False,
     api_key: Optional[str] = None,
 ) -> list[str]:
-    resolved_api_key = api_key or os.environ.get(
-        {
-            "openrouter": "OPENROUTER_API_KEY",
-            "openai": "OPENAI_API_KEY",
-            "gemini": "GEMINI_API_KEY",
-        }.get(provider_type, "OPENROUTER_API_KEY"),
-        "",
-    )
+    resolved_api_key = resolve_api_key(provider_type, api_key)
 
     company_name = memo.get("company_snapshot", {}).get("company", ticker)
     if not resolved_api_key:
@@ -145,14 +137,7 @@ async def run_rag_qa(
     strict_provider: bool = False,
     api_key: Optional[str] = None,
 ) -> dict[str, Any]:
-    resolved_api_key = api_key or os.environ.get(
-        {
-            "openrouter": "OPENROUTER_API_KEY",
-            "openai": "OPENAI_API_KEY",
-            "gemini": "GEMINI_API_KEY",
-        }.get(provider_type, "OPENROUTER_API_KEY"),
-        "",
-    )
+    resolved_api_key = resolve_api_key(provider_type, api_key)
 
     payload = {
         "ticker": ticker,
@@ -161,6 +146,16 @@ async def run_rag_qa(
         "memo": memo,
         "retrieved_context": retrieved_context,
     }
+    if provider_type == "groq":
+        payload["memo"] = {
+            "title": memo.get("title", ""),
+            "summary": memo.get("company_snapshot", {}).get("summary", ""),
+        }
+        payload["chat_history"] = [
+            {field: str(turn.get(field) or "")[:600] for field in ("question", "answer")}
+            for turn in payload["chat_history"][-2:]
+        ]
+        payload["retrieved_context"] = retrieved_context[:4]
 
     response = await invoke_with_model_fallback(
         messages=[

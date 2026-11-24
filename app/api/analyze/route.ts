@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorDetails } from '@/lib/errors'
+import { BACKEND_URL, getRequestInference } from '@/lib/server-inference'
 
 export const maxDuration = 300 // 5 minutes
-
-const BACKEND_URL = process.env.VERDICT_BACKEND_URL || process.env.STOCKX_BACKEND_URL || 'http://localhost:8000'
 
 function formatProviderError(rawError: string, providerType: string, modelName: string): string {
     const lower = rawError.toLowerCase()
@@ -29,20 +28,19 @@ export async function POST(request: NextRequest) {
     try {
         const body = await request.json()
         const ticker = body.ticker
-        const apiKey = body.apiKey
-        const providerType = body.providerType
-        const modelName = body.modelName
 
         if (!ticker) {
             return NextResponse.json({ success: false, error: 'No ticker provided' }, { status: 400 })
         }
 
-        if (!apiKey || !providerType || !modelName) {
+        const inference = getRequestInference(request, body)
+        if (!inference) {
             return NextResponse.json(
                 { success: false, error: 'Inference provider, API key, and model are required' },
                 { status: 400 }
             )
         }
+        const { apiKey, providerType, modelName } = inference
 
         const endpoint = `${BACKEND_URL}/workspace/analyze`
 
@@ -68,7 +66,7 @@ export async function POST(request: NextRequest) {
         console.log(`[VERDICT API] Backend response status: ${response.status}`)
 
         if (!response.ok) {
-            const errorText = await response.text()
+            const errorText = (await response.text()).replaceAll(apiKey, '[REDACTED]')
             console.error(`[VERDICT API] Backend failed: ${response.status} - ${errorText}`)
             return NextResponse.json(
                 { success: false, error: formatProviderError(`${response.status} - ${errorText}`, providerType, modelName) },

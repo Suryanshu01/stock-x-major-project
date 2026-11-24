@@ -31,8 +31,10 @@ import uvicorn
 from agents.qa_agent import generate_suggested_questions, run_rag_qa
 from agents.scenario_lab import run_scenario_lab
 from agents.unified_memo import run_unified_memo
-from graph import verdict_graph
+from data.financial import summarize_financial_data
+from graph import fetch_data_node, market_intel_node, merge_node, verdict_graph
 from services.export_docx import build_workspace_docx
+from services.financial_history import build_financial_history
 from services.retrieval import (
     build_coverage_status,
     build_retrieval_index,
@@ -68,6 +70,7 @@ class ApiKeys(BaseModel):
     openrouter: Optional[str] = None
     openai: Optional[str] = None
     gemini: Optional[str] = None
+    groq: Optional[str] = None
 
 
 class AnalysisRequest(BaseModel):
@@ -117,14 +120,9 @@ class WorkspaceRequest(BaseModel):
 
 
 def _keys_dict(api_keys: Optional[ApiKeys]) -> dict[str, str]:
-    keys: dict[str, str] = {}
-    if api_keys and api_keys.openrouter:
-        keys["openrouter"] = api_keys.openrouter
-    if api_keys and api_keys.openai:
-        keys["openai"] = api_keys.openai
-    if api_keys and api_keys.gemini:
-        keys["gemini"] = api_keys.gemini
-    return keys
+    if api_keys is None:
+        return {}
+    return {provider: key for provider, key in api_keys.model_dump().items() if key}
 
 
 def _selected_api_key(keys: dict[str, str], provider_type: str) -> Optional[str]:
@@ -185,13 +183,24 @@ async def _build_workspace_payload(
     provider_order: Optional[list[str]] = None,
     strict_provider: bool = False,
 ) -> dict[str, Any]:
-    result = await verdict_graph.ainvoke(
-        _build_initial_state(ticker, keys, provider_type, model_name, provider_order, strict_provider)
-    )
+    state = _build_initial_state(ticker, keys, provider_type, model_name, provider_order, strict_provider)
+    if provider_type == "groq":
+        financial, research = await asyncio.gather(fetch_data_node(state), market_intel_node(state))
+        result = {**state, **financial, **research}
+        result.update(await merge_node(result))
+    else:
+        result = await verdict_graph.ainvoke(state)
+
+    sources = _normalize_sources(result.get("market_intel", []))
+    financial_evidence = result["financial_data"]
+    memo_evidence = result["merged_data"]
+    if provider_type == "groq":
+        financial_evidence = summarize_financial_data(financial_evidence)
+        memo_evidence = {"financial_data": financial_evidence, "market_intelligence": sources}
 
     memo = await run_unified_memo(
         ticker=ticker,
-        merged_data=result["merged_data"],
+        merged_data=memo_evidence,
         ib_output=result["ib_output"],
         mc_output=result["mc_output"],
         provider_type=provider_type,
@@ -201,12 +210,11 @@ async def _build_workspace_payload(
         api_key=keys.get(provider_type),
     )
 
-    sources = _normalize_sources(result.get("market_intel", []))
     source_summary = build_source_summary(sources)
     coverage_status = build_coverage_status(result["financial_data"], source_summary)
     retrieval_docs = build_workspace_documents(
         ticker=ticker,
-        financial_data=result["financial_data"],
+        financial_data=financial_evidence,
         market_intel=result.get("market_intel", []),
         memo=memo,
         ib_output=result["ib_output"],
@@ -246,6 +254,7 @@ async def _build_workspace_payload(
         "sourceSummary": source_summary,
         "coverageStatus": coverage_status,
         "sources": sources,
+        "financialHistory": build_financial_history(result["financial_data"]),
         "suggestedQuestions": suggested_questions,
         "expiresAt": workspace["expires_at"],
     }

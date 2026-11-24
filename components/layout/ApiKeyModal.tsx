@@ -113,7 +113,7 @@ export function ApiKeyModal({ isOpen, onClose, onSave, initialTicker }: ApiKeyMo
                 {/* Header */}
                 <div className="p-6 pb-4 border-b border-slate-100 flex items-start justify-between bg-slate-50/50">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-[#3154e8]/10 text-[#3154e8] flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-2xl bg-stock-green/10 text-stock-green flex items-center justify-center shrink-0">
                             <Key className="w-5 h-5" />
                         </div>
                         <div>
@@ -140,7 +140,7 @@ export function ApiKeyModal({ isOpen, onClose, onSave, initialTicker }: ApiKeyMo
                         <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                             Select Provider
                         </label>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                             {PROVIDER_OPTIONS.map((option) => (
                                 <button
                                     key={option.value}
@@ -152,7 +152,7 @@ export function ApiKeyModal({ isOpen, onClose, onSave, initialTicker }: ApiKeyMo
                                     }}
                                     className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer text-center ${
                                         providerType === option.value
-                                            ? 'bg-[#3154e8] text-white border-[#3154e8] shadow-sm'
+                                            ? 'bg-stock-green text-white border-stock-green shadow-sm'
                                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                                     }`}
                                 >
@@ -171,7 +171,7 @@ export function ApiKeyModal({ isOpen, onClose, onSave, initialTicker }: ApiKeyMo
                             <button
                                 type="button"
                                 onClick={handlePaste}
-                                className="text-xs text-[#3154e8] hover:text-[#2545d8] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                className="text-xs text-stock-green hover:text-stock-deep font-semibold inline-flex items-center gap-1 cursor-pointer"
                             >
                                 <ClipboardPaste className="w-3.5 h-3.5" />
                                 <span>Paste</span>
@@ -194,7 +194,7 @@ export function ApiKeyModal({ isOpen, onClose, onSave, initialTicker }: ApiKeyMo
                                     }
                                 }}
                                 placeholder={selectedProvider.keyPlaceholder}
-                                className="w-full bg-slate-50 border border-slate-200 px-4 py-3.5 pr-20 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#3154e8] focus:ring-4 focus:ring-[#3154e8]/10 transition-all rounded-xl font-mono text-xs"
+                                className="w-full bg-slate-50 border border-slate-200 px-4 py-3.5 pr-20 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-stock-green focus:ring-4 focus:ring-stock-green/10 transition-all rounded-xl font-mono text-xs"
                             />
                             <button
                                 type="button"
@@ -220,7 +220,7 @@ export function ApiKeyModal({ isOpen, onClose, onSave, initialTicker }: ApiKeyMo
                                 setModelName(e.target.value)
                                 setSaved(false)
                             }}
-                            className="w-full bg-slate-50 border border-slate-200 px-4 py-3 text-sm text-slate-900 focus:outline-none focus:bg-white focus:border-[#3154e8] focus:ring-4 focus:ring-[#3154e8]/10 transition-all rounded-xl cursor-pointer"
+                            className="w-full bg-slate-50 border border-slate-200 px-4 py-3 text-sm text-slate-900 focus:outline-none focus:bg-white focus:border-stock-green focus:ring-4 focus:ring-stock-green/10 transition-all rounded-xl cursor-pointer"
                         >
                             {modelOptions.map((option) => (
                                 <option key={option.value} value={option.value}>
@@ -262,7 +262,7 @@ export function ApiKeyModal({ isOpen, onClose, onSave, initialTicker }: ApiKeyMo
                             type="button"
                             onClick={handleSave}
                             disabled={!key.trim()}
-                            className="bg-[#3154e8] hover:bg-[#2545d8] text-white px-7 py-2.5 text-xs font-semibold rounded-full shadow-sm hover:shadow disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer flex items-center gap-1.5"
+                            className="bg-stock-green hover:bg-stock-deep text-white px-7 py-2.5 text-xs font-semibold rounded-full shadow-sm hover:shadow disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer flex items-center gap-1.5"
                         >
                             {saved ? (
                                 <>

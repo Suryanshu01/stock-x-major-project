@@ -1,12 +1,4 @@
-"""
-Financial data fetching from Financial Modeling Prep API.
-
-Replicates the 4 parallel HTTP requests from the n8n workflow:
-  - Balance Sheet TTM
-  - Income Statement TTM
-  - Cash Flow Statement TTM
-  - Financial Ratios (5-year)
-"""
+"""Fetch annual financial statements and ratios from Financial Modeling Prep."""
 from __future__ import annotations
 
 import os
@@ -20,6 +12,45 @@ load_dotenv()
 
 FMP_API_KEY = os.getenv("FMP_API_KEY")
 FMP_BASE = "https://financialmodelingprep.com/stable"
+
+_REPORT_FIELDS = ("date", "fiscalYear", "period", "reportedCurrency")
+_FUNDAMENTAL_FIELDS = {
+    "balance_sheet": (
+        "cashAndCashEquivalents", "totalCurrentAssets", "totalAssets",
+        "totalCurrentLiabilities", "totalLiabilities", "totalStockholdersEquity",
+        "totalDebt", "netDebt",
+    ),
+    "income_statement": (
+        "revenue", "grossProfit", "operatingIncome", "ebitda", "netIncome", "epsDiluted",
+    ),
+    "cash_flow": (
+        "operatingCashFlow", "capitalExpenditure", "freeCashFlow",
+        "netCashProvidedByInvestingActivities", "netCashProvidedByFinancingActivities",
+        "commonStockRepurchased", "netDividendsPaid",
+    ),
+    "financial_ratios": (
+        "grossProfitMargin", "operatingProfitMargin", "netProfitMargin",
+        "currentRatio", "debtToEquityRatio", "priceToEarningsRatio",
+        "priceToBookRatio", "enterpriseValueMultiple", "dividendYield",
+    ),
+}
+
+
+def summarize_financial_data(financial_data: dict[str, Any]) -> dict[str, Any]:
+    """Select core financial figures and keep their reporting periods."""
+    summary = {"symbol_info": financial_data.get("symbol_info", {})}
+    for name, fields in _FUNDAMENTAL_FIELDS.items():
+        rows = financial_data.get(name)
+        if isinstance(rows, dict) and _looks_populated(rows):
+            rows = [rows]
+        if isinstance(rows, list):
+            limit = 5 if name == "financial_ratios" else 1
+            summary[name] = [
+                {field: row[field] for field in (*_REPORT_FIELDS, *fields) if field in row}
+                for row in rows[:limit]
+                if isinstance(row, dict)
+            ]
+    return summary
 
 
 async def _fetch(client: httpx.AsyncClient, url: str) -> Union[dict, list]:
@@ -77,20 +108,20 @@ def _looks_populated(payload: Any) -> bool:
 def _build_urls(symbol: str, api_key: str | None) -> dict[str, str]:
     return {
         "balance_sheet": (
-            f"{FMP_BASE}/balance-sheet-statement-ttm"
+            f"{FMP_BASE}/balance-sheet-statement"
             f"?symbol={symbol}&period=annual&limit=1&apikey={api_key}"
         ),
         "income_statement": (
-            f"{FMP_BASE}/income-statement-ttm"
+            f"{FMP_BASE}/income-statement"
             f"?symbol={symbol}&period=annual&limit=1&apikey={api_key}"
         ),
         "cash_flow": (
-            f"{FMP_BASE}/cash-flow-statement-ttm"
-            f"?symbol={symbol}&limit=1&apikey={api_key}"
+            f"{FMP_BASE}/cash-flow-statement"
+            f"?symbol={symbol}&period=annual&limit=1&apikey={api_key}"
         ),
         "financial_ratios": (
             f"{FMP_BASE}/ratios"
-            f"?symbol={symbol}&apikey={api_key}"
+            f"?symbol={symbol}&period=annual&limit=5&apikey={api_key}"
         ),
     }
 

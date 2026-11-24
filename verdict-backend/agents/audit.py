@@ -9,9 +9,8 @@ Uses OpenRouter for LLM calls (OpenAI-compatible API).
 """
 
 import json
-import os
 from langchain_core.messages import SystemMessage, HumanMessage
-from utils.openrouter import invoke_with_model_fallback
+from utils.openrouter import invoke_with_model_fallback, resolve_api_key
 
 SYSTEM_PROMPT = """You are a financial data quality checker.
 Analyze the financial statements and return only this JSON:
@@ -53,14 +52,7 @@ async def run_audit(
     Returns:
         Structured audit dict with data quality flags.
     """
-    resolved_api_key = api_key or os.environ.get(
-        {
-            "openrouter": "OPENROUTER_API_KEY",
-            "openai": "OPENAI_API_KEY",
-            "gemini": "GEMINI_API_KEY",
-        }.get(provider_type, "OPENROUTER_API_KEY"),
-        "",
-    )
+    resolved_api_key = resolve_api_key(provider_type, api_key)
     messages = [
         SystemMessage(content=SYSTEM_PROMPT),
         HumanMessage(

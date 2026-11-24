@@ -16,9 +16,8 @@ VP at a bulge bracket investment bank writing an IC memo.
 """
 
 import json
-import os
 from langchain_core.messages import SystemMessage, HumanMessage
-from utils.openrouter import invoke_with_model_fallback
+from utils.openrouter import invoke_with_model_fallback, resolve_api_key
 from utils.parsers import clean_llm_json, normalize_ib_output
 
 SYSTEM_PROMPT = r"""You are a Vice President at a bulge bracket investment bank 
@@ -416,14 +415,7 @@ async def run_ib_analyst(
     Returns:
         Normalized IB analysis dict with all 7 frameworks + IC briefing.
     """
-    resolved_api_key = api_key or os.environ.get(
-        {
-            "openrouter": "OPENROUTER_API_KEY",
-            "openai": "OPENAI_API_KEY",
-            "gemini": "GEMINI_API_KEY",
-        }.get(provider_type, "OPENROUTER_API_KEY"),
-        "",
-    )
+    resolved_api_key = resolve_api_key(provider_type, api_key)
     user_prompt = (
         "You are provided with DATA derived from\n"
         "normalized financial data and structured market analysis.\n\n"
